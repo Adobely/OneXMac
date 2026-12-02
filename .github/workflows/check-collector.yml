@@ -1,0 +1,36 @@
+name: Check Windows hardware collector
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/Collect-X1Hardware.ps1'
+      - '.github/workflows/check-collector.yml'
+  pull_request:
+    paths:
+      - 'tools/Collect-X1Hardware.ps1'
+      - '.github/workflows/check-collector.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Collect and parse a report with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'x1-hardware.json'
+          .\tools\Collect-X1Hardware.ps1 -OutputPath $output
+          $report = Get-Content -Raw -Encoding UTF8 -LiteralPath $output | ConvertFrom-Json
+          if ($report.schema_version -ne 1 -or $report.processors.Count -lt 1 -or !$report.processors[0].name) {
+              throw 'Expected a versioned report with a processor name from the Windows runner.'
+          }
+          if ($report.pci_devices.Count -lt 1) { throw 'No PCI devices collected from the Windows runner.' }
+          foreach ($device in $report.pci_devices) {
+              if ($device.vendor_id -notmatch '^[0-9A-F]{4}$' -or $device.device_id -notmatch '^[0-9A-F]{4}$') {
+                  throw 'Unexpected PCI identifier.'
+              }
+          }
