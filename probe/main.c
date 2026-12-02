@@ -105,6 +105,33 @@ static void print_display_devices(void)
     BS->FreePool(handles);
 }
 
+#ifdef X1_REMOVABLE_BOOT
+static void wait_for_key(EFI_SIMPLE_TEXT_IN_PROTOCOL *input)
+{
+    EFI_INPUT_KEY key;
+    EFI_STATUS status;
+    UINTN index;
+
+    if (!input || !input->WaitForKey) {
+        Print(L"No console input. Returning.\n");
+        return;
+    }
+    // Discard a buffered boot-menu selection before asking for a fresh key.
+    while (input->ReadKeyStroke(input, &key) == EFI_SUCCESS) {
+    }
+    Print(L"Take a photo of the results. Press any key to continue.\n");
+    do {
+        status = BS->WaitForEvent(1, &input->WaitForKey, &index);
+        if (!EFI_ERROR(status))
+            status = input->ReadKeyStroke(input, &key);
+    } while (status == EFI_NOT_READY);
+    if (EFI_ERROR(status))
+        Print(L"Console input error: %r\n", status);
+    else
+        Print(L"Key received. Returning.\n");
+}
+#endif
+
 EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system)
 {
     InitializeLib(image, system);
@@ -113,5 +140,8 @@ EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system)
     print_gop(system->ConsoleOutHandle);
     print_display_devices();
     Print(L"End of preflight.\n");
+#ifdef X1_REMOVABLE_BOOT
+    wait_for_key(system->ConIn);
+#endif
     return EFI_SUCCESS;
 }

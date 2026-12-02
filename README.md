@@ -1,10 +1,18 @@
 # OneXMac · 在 OneXPlayer X1 Air 上原生启动 macOS Tahoe
 
-目标是在 X1 Air 上从外置介质启动 x86_64 版 macOS Tahoe 26，先进入恢复环境，再验证安装后的桌面和图形加速。目前没有这台机器的启动记录，仓库也没有经过真机验证的 OpenCore EFI。第一步是在原装 Windows 里确认硬件，第二步是在 UEFI 下记录固件交给引导程序的显示模式。
+目标是在 X1 Air 上保留 Windows 11，通过 UEFI 选择 Windows Boot Manager 或 OpenCore，原生启动 x86_64 版 macOS Tahoe 26。现已取得 Windows 真机硬件记录。下一次实验从独立 U 盘启动，先验证固件菜单和内屏，再推进到 Tahoe 恢复环境。尚无该机器启动 Tahoe 或运行 Xe2 Metal 的记录。
 
 ## 已确认的真机配置
 
-机主提供的 HWiNFO 系统摘要显示，主板为 **ONE-NETBOOK ONEXPLAYER X1Air**，CPU 为 **Core Ultra 7 258V**（4P + 4E），集显为 **Arc 140V**（8 个 Xe 核心），内存为 **32 GB**，UEFI BIOS 版本为 **2.05**。这些是 Windows 中观察到的数据。显卡的实际 PCI ID 和内屏型号尚待采集。
+机主提供的 HWiNFO 系统摘要显示，主板为 **ONE-NETBOOK ONEXPLAYER X1Air**，CPU 为 **Core Ultra 7 258V**（4P + 4E），集显为 **Arc 140V**（8 个 Xe 核心），内存为 **32 GB**，UEFI BIOS 版本为 **2.05**。以下为 Windows 本机查询结果。
+
+| 项目 | 实测值 |
+| --- | --- |
+| Arc 140V | PCI `8086:64A0`，子系统 `22128086`，修订 `04` |
+| 内屏 | `YHBX1P23`，硬件 ID `MONITOR\HSX0A23`。物理连接方式待核实 |
+| NVMe 控制器 | `1DEE:2268`（修订 `03`）和 `1E4B:1602`（修订 `01`）。尚未将各控制器对应到具体 SSD |
+| 当前 Windows 和系统启动文件 | HS-SSD-DK4000 2048G，本次为磁盘 1，约 1908 GiB，`IsBoot=True`、`IsSystem=True` |
+| 另一块 SSD | BIWIN Mini SSD 512GB，本次为磁盘 0，约 477 GiB，两项均为 `False`。盘中内容及用途待机主确认 |
 
 壹号本公布的 X1 Air 采用 258V，Intel 的 258V 规格也列出 Arc 140V。该 SKU 和配备 130V 的 226V 均可报告设备 ID `64A0`，所以真机记录要同时保留 CPU 完整型号和显卡 PCI ID。[壹号本 X1 Air 公告](https://onexplayerstore.com/blogs/weekly-blog/onexplayer-2025-fall-launch-x1-air-sugar-1-onexgpu-lite-unveiled) · [Intel 258V 规格](https://www.intel.com/content/www/us/en/products/sku/240957/intel-core-ultra-7-processor-258v-12m-cache-up-to-4-80-ghz/specifications.html) · [Intel 226V 规格](https://www.intel.com/content/www/us/en/products/sku/240960/intel-core-ultra-5-processor-226v-8m-cache-up-to-4-50-ghz/specifications.html)
 
@@ -26,30 +34,32 @@ Tahoe 保留了若干 Intel Mac 的启动支持。Apple 的机型清单中没有
 
 该采集脚本已在 GitHub 的 Windows Server 2022 虚拟机上通过 Windows PowerShell 5.1 测试，成功读取 CPU 和 PCI 设备并生成可解析的 JSON。X1 Air 内屏的实际返回值仍需真机报告。[Windows 测试记录](https://github.com/Adobely/OneXMac/actions/runs/46814960347)
 
-如果本机策略阻止运行脚本，可先通过设备管理器取得最关键的两项。在“显示适配器 → Intel Arc 140V → 属性 → 详细信息 → 硬件 ID”复制第一行。再在“监视器 → 内置显示器对应条目”下用相同方法复制硬件 ID。选择的属性应为“硬件 ID”，设备实例路径可能含个体标识。
+遇到 `PSSecurityException` 时，可以直接在当前 PowerShell 窗口使用 Windows 内置命令。即使当前目录已经是 `tools`，操作也相同。[查看可粘贴的只读命令](docs/windows-quick-check.md)
 
-## 在 UEFI 下检查固件输出
+本机已取得上表列出的数据。要单独补充内屏连接类型，只保留内屏并执行下面一条命令。若驱动没有返回活动面板，保留查询的空结果即可。
 
-第二阶段使用 `X1Probe.efi`。它在已运行的 x64 UEFI Shell 中读取 CPUID、当前控制台的 GOP 模式和 PCI 显示控制器，屏幕显示结果后返回 Shell。它不写磁盘或更改启动项。若固件未在控制台句柄上提供 GOP，输出会标明缺失，其他检查仍会继续。
-
-预编译包位于 `probe/prebuilt/X1Probe-x64.zip`。解压后 `X1Probe.efi` 的 SHA-256 为 `3fdf5a74a07a91dc760d8a14f60e66b77d69fbf74868387e6298ba80d7342e55`。如果自行构建，请在 x86_64 Debian/Ubuntu 上安装 `build-essential`、`binutils` 和 `gnu-efi`（3.x），从项目根目录运行以下命令。
-
-```sh
-make -C probe
+```powershell
+Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorConnectionParams -Filter 'Active = TRUE' | Select-Object VideoOutputTechnology
 ```
 
-将解压得到的 `X1Probe.efi`（或自行构建的 `probe/build/X1Probe.efi`）放到一个 FAT32 U 盘的根目录。在已有的 UEFI Shell 中输入 `map -r`，切换到 U 盘所对应的 `fsN:`（以实际数字替换 N），用 `ls` 确认看到该文件，然后输入 `X1Probe.efi` 并拍下输出。正常启动 Windows 后即可拔掉 U 盘。这个程序是未签名的 UEFI 应用，能否运行取决于当前固件策略。完成第一阶段的 Windows 采集无需进入 UEFI 或更改 BIOS。
+## 从 U 盘验证 OpenCore 和内屏
 
-探针已在 QEMU/OVMF 中完成两次启动测试。有虚拟显卡时读到 `1280×800 BGRX8` 和 PCI ID `1234:1111`，仅有串口时正常报告 GOP 和显示设备缺失。X1 Air 的固件输出及 Tahoe 启动情况待实测。
+这台机器下一步可以直接测试 OpenCore。将菜单测试包解压到一个已有 FAT32 分区、没有 EFI 启动文件的备用 U 盘根目录。接入键盘，从固件的一次性菜单选择 U 盘，选中 **X1 Hardware Probe** 后按回车。拍下包含 `Console GOP` 和 `PCI display` 的屏幕，按任意键会返回菜单。关机后拔掉 U 盘即可从原有 Windows Boot Manager 启动。当前包只提供启动前检测。[下载 OpenCore 菜单测试包](https://raw.githubusercontent.com/Adobely/OneXMac/main/boot/prebuilt/OneXMac-UEFI-menu.zip) · [操作与构建步骤](boot/README.md)
+
+若 OpenCore 菜单没有出现，可以用另一个 FAT32 U 盘直接启动同一探针，区分故障发生在固件加载 EFI 应用时，还是在 OpenCore 启动后。直接启动包解压后，程序位于 `EFI\BOOT\BOOTX64.EFI`。如果固件提示 `Security Violation`，记下原文即可。[直接启动探针](https://raw.githubusercontent.com/Adobely/OneXMac/main/probe/prebuilt/X1-USB-Preflight-x64.zip)
+
+两条路径均已在 QEMU/OVMF 的虚拟 USB 设备上测试。虚拟固件提供了 `1280×800 BGRX8` 的 GOP 模式和 `1234:1111` 的虚拟显卡，按键后探针正常返回。这些数值来自虚拟机，X1 Air 实测时保留其实际输出。
+
+若已有 x64 UEFI Shell，亦可解压 `probe/prebuilt/X1Probe-x64.zip` 后从 Shell 运行 `X1Probe.efi`。在 x86_64 Debian/Ubuntu 上安装 `build-essential`、`binutils`、`gnu-efi` 3.x 和 `zip` 后，执行 `make -C probe` 可构建 Shell 版本，执行 `make -C probe usb` 可生成直接启动包。
 
 ## 真机验证顺序
 
 | 阶段 | 记录什么 | 可以据此确认什么 |
 | --- | --- | --- |
 | 1. 原装系统 | 上述 JSON，注明使用了内屏还是外接显示器，并记录连接方式 | CPU SKU、PCI 设备和固件版本，作为后续对照 |
-| 2. UEFI | 在 UEFI Shell 运行本项目的 X1Probe，拍下 CPU 和当前 GOP 模式，并注明在哪块屏上看到输出 | 该次启动时固件提供了哪些显示信息。GOP 是 UEFI 的图形输出协议 |
+| 2. UEFI | 从 U 盘运行 X1Probe，拍下 CPU 和当前 GOP 模式，并注明在哪块屏上看到输出 | 固件能否从可移动介质运行 x64 EFI 应用，以及内屏在此阶段是否能显示。GOP 是 UEFI 的图形输出协议 |
 | 3. x86_64 Tahoe 恢复环境 | 记录具体 Tahoe build、OpenCore 版本和启动介质，从启动菜单到最后可见输出按顺序拍照。进入恢复终端后记录 `uname -m` 和 `sw_vers` | 引导菜单、Darwin 内核和恢复环境是三个不同的进度点。若画面消失，最后一张照片只定位到最后可见阶段 |
 | 4. 外置盘系统 | 选定外置目标盘后测试启动，在桌面记录内屏、外屏、USB 输入与目标盘情况 | 已安装系统能否启动，各外设是否可用 |
 | 5. Xe2 加速 | 记录 `system_profiler SPDisplaysDataType`，用 Metal 小程序选定该 GPU，提交命令并核对读回结果 | 该 GPU 能否执行 Metal 工作负载。仅有桌面画面或设备名称还不足以判定 |
 
-第一次测试建议保留内置盘的 Windows，从一次性启动菜单选择外置介质。有关 OpenCore 的字段含义和日志设置，按实际使用的版本查阅同一发行包中的配置手册。后续配置需要本机 ACPI、实际存储控制器和启动日志。[OpenCore 官方发行包](https://github.com/acidanthera/OpenCorePkg/releases)
+双系统初期从固件的一次性菜单进入 U 盘，日常使用继续选 Windows Boot Manager。待 Tahoe 恢复终端能报告 `x86_64` 和实际的 26.x 构建号，再测试恢复环境是否识别网络与候选目标盘。机主确认用途和备份后，才在选定的独立目标盘安装 Tahoe，把最终验证过的 OpenCore 放在该盘自己的 EFI 系统分区。磁盘号可能随环境改变，安装前按型号、容量和分区重新识别。[OpenCore 双盘指南](https://dortania.github.io/OpenCore-Multiboot/empty/diffdisk.html) · [Intel 恢复介质说明](https://dortania.github.io/OpenCore-Install-Guide/installer-guide/windows-install.html)
