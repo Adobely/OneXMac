@@ -1,0 +1,117 @@
+#include <efi.h>
+#include <efilib.h>
+#include <cpuid.h>
+
+static void print_cpu(void)
+{
+    union {
+        unsigned int words[12];
+        char ascii[49];
+    } brand = {0};
+    unsigned int eax, ebx, ecx, edx;
+    unsigned int base_family, family, model, stepping;
+
+    if (__get_cpuid_max(0x80000000, NULL) >= 0x80000004) {
+        for (unsigned int i = 0; i < 3; ++i) {
+            unsigned int *part = &brand.words[i * 4];
+            __cpuid(0x80000002 + i, part[0], part[1], part[2], part[3]);
+        }
+        Print(L"CPU brand: %a\n", brand.ascii);
+    } else {
+        Print(L"CPU brand: CPUID brand leaves unavailable\n");
+    }
+
+    if (!__get_cpuid(1, &eax, &ebx, &ecx, &edx)) {
+        Print(L"CPU signature: CPUID leaf 1 unavailable\n");
+        return;
+    }
+
+    base_family = (eax >> 8) & 0xf;
+    family = base_family;
+    model = (eax >> 4) & 0xf;
+    stepping = eax & 0xf;
+    if (base_family == 0xf)
+        family += (eax >> 20) & 0xff;
+    if (base_family == 6 || base_family == 0xf)
+        model |= (eax >> 12) & 0xf0;
+    Print(L"CPUID.1:EAX: %08x  family %d  model %d  stepping %d\n",
+          eax, family, model, stepping);
+}
+
+static const CHAR16 *pixel_format_name(EFI_GRAPHICS_PIXEL_FORMAT format)
+{
+    switch (format) {
+    case PixelRedGreenBlueReserved8BitPerColor: return L"RGBX8";
+    case PixelBlueGreenRedReserved8BitPerColor: return L"BGRX8";
+    case PixelBitMask: return L"bit mask";
+    case PixelBltOnly: return L"BLT only";
+    default: return L"unknown";
+    }
+}
+
+static void print_gop(EFI_HANDLE console)
+{
+    EFI_GRAPHICS_OUTPUT_PROTOCOL *gop;
+    EFI_STATUS status = BS->HandleProtocol(console, &GraphicsOutputProtocol, (VOID **)&gop);
+    if (EFI_ERROR(status) || !gop->Mode || !gop->Mode->Info) {
+        Print(L"Console GOP: unavailable on console output handle\n");
+        return;
+    }
+
+    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *mode = gop->Mode->Info;
+    Print(L"Console GOP: %dx%d  %s  pixels/line %d\n",
+          mode->HorizontalResolution, mode->VerticalResolution,
+          pixel_format_name(mode->PixelFormat), mode->PixelsPerScanLine);
+}
+
+static void print_display_devices(void)
+{
+    EFI_HANDLE *handles;
+    UINTN count, matches = 0, unreadable = 0;
+    EFI_STATUS status = BS->LocateHandleBuffer(ByProtocol, &PciIoProtocol, NULL, &count, &handles);
+    if (EFI_ERROR(status)) {
+        Print(L"PCI inventory unavailable: %r\n", status);
+        return;
+    }
+
+    for (UINTN i = 0; i < count; ++i) {
+        EFI_PCI_IO_PROTOCOL *pci;
+        UINT8 header[12]; // Vendor/device IDs, revision and PCI class codes.
+        status = BS->HandleProtocol(handles[i], &PciIoProtocol, (VOID **)&pci);
+        if (EFI_ERROR(status) || EFI_ERROR(pci->Pci.Read(pci, EfiPciIoWidthUint8,
+                                                         0, sizeof(header), header))) {
+            ++unreadable;
+            continue;
+        }
+        if (header[11] != 0x03)
+            continue;
+
+        ++matches;
+        UINTN segment, bus, device, function;
+        status = pci->GetLocation(pci, &segment, &bus, &device, &function);
+        if (EFI_ERROR(status))
+            Print(L"PCI display (location unavailable): ");
+        else
+            Print(L"PCI display %04x:%02x:%02x.%x: ", (UINT32)segment, (UINT32)bus,
+                  (UINT32)device, (UINT32)function);
+        Print(L"%02x%02x:%02x%02x rev %02x class %02x%02x%02x\n",
+              header[1], header[0], header[3], header[2], header[8],
+              header[11], header[10], header[9]);
+    }
+    if (!matches)
+        Print(L"No display-class PCI devices found among readable UEFI handles.\n");
+    if (unreadable)
+        Print(L"Unreadable PCI handles: %d\n", (UINT32)unreadable);
+    BS->FreePool(handles);
+}
+
+EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system)
+{
+    InitializeLib(image, system);
+    Print(L"X1 Air UEFI preflight (x86-64)\n");
+    print_cpu();
+    print_gop(system->ConsoleOutHandle);
+    print_display_devices();
+    Print(L"End of preflight.\n");
+    return EFI_SUCCESS;
+}
