@@ -24,19 +24,21 @@ Tahoe 保留了若干 Intel Mac 的启动支持。Apple 的机型清单中没有
 
 `displays[].video_output_technology` 保留驱动报告的原始数值。例如，`11` 表示嵌入式 DisplayPort，`5` 表示 HDMI。驱动也可能只报告通用内置输出，这种结果仍需面板或 ACPI 资料佐证。[微软显示输出类型定义](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmdt/ne-d3dkmdt-_d3dkmdt_video_output_technology)
 
+该采集脚本已在 GitHub 的 Windows Server 2022 虚拟机上通过 Windows PowerShell 5.1 测试，成功读取 CPU 和 PCI 设备并生成可解析的 JSON。X1 Air 内屏的实际返回值仍需真机报告。[Windows 测试记录](https://github.com/Adobely/OneXMac/actions/runs/46814960347)
+
 如果本机策略阻止运行脚本，可先通过设备管理器取得最关键的两项。在“显示适配器 → Intel Arc 140V → 属性 → 详细信息 → 硬件 ID”复制第一行。再在“监视器 → 内置显示器对应条目”下用相同方法复制硬件 ID。选择的属性应为“硬件 ID”，设备实例路径可能含个体标识。
 
 ## 在 UEFI 下检查固件输出
 
 第二阶段使用 `X1Probe.efi`。它在已运行的 x64 UEFI Shell 中读取 CPUID、当前控制台的 GOP 模式和 PCI 显示控制器，屏幕显示结果后返回 Shell。它不写磁盘或更改启动项。若固件未在控制台句柄上提供 GOP，输出会标明缺失，其他检查仍会继续。
 
-在 x86_64 Debian/Ubuntu 上安装 `build-essential`、`binutils` 和 `gnu-efi`（3.x），从项目根目录运行以下命令。
+预编译包位于 `probe/prebuilt/X1Probe-x64.zip`。解压后 `X1Probe.efi` 的 SHA-256 为 `3fdf5a74a07a91dc760d8a14f60e66b77d69fbf74868387e6298ba80d7342e55`。如果自行构建，请在 x86_64 Debian/Ubuntu 上安装 `build-essential`、`binutils` 和 `gnu-efi`（3.x），从项目根目录运行以下命令。
 
 ```sh
 make -C probe
 ```
 
-将 `probe/build/X1Probe.efi` 放到一个 FAT32 U 盘的根目录。在已有的 UEFI Shell 中输入 `map -r`，切换到 U 盘所对应的 `fsN:`（以实际数字替换 N），用 `ls` 确认看到该文件，然后输入 `X1Probe.efi` 并拍下输出。正常启动 Windows 后即可拔掉 U 盘。这个程序是未签名的 UEFI 应用，能否运行取决于当前固件策略。完成第一阶段的 Windows 采集无需进入 UEFI 或更改 BIOS。
+将解压得到的 `X1Probe.efi`（或自行构建的 `probe/build/X1Probe.efi`）放到一个 FAT32 U 盘的根目录。在已有的 UEFI Shell 中输入 `map -r`，切换到 U 盘所对应的 `fsN:`（以实际数字替换 N），用 `ls` 确认看到该文件，然后输入 `X1Probe.efi` 并拍下输出。正常启动 Windows 后即可拔掉 U 盘。这个程序是未签名的 UEFI 应用，能否运行取决于当前固件策略。完成第一阶段的 Windows 采集无需进入 UEFI 或更改 BIOS。
 
 探针已在 QEMU/OVMF 中完成两次启动测试。有虚拟显卡时读到 `1280×800 BGRX8` 和 PCI ID `1234:1111`，仅有串口时正常报告 GOP 和显示设备缺失。X1 Air 的固件输出及 Tahoe 启动情况待实测。
 
