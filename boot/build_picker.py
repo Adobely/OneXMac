@@ -32,14 +32,23 @@ def picker_config(sample):
         if isinstance(value, bool):
             config["Booter"]["Quirks"][name] = False
     config["Kernel"]["Quirks"]["DisableLinkeditJettison"] = False
-    config["NVRAM"].update(WriteFlash=False, LegacySchema={})
+    # OpenCore interprets this as clockwise degrees. Its Add-only, volatile
+    # setting leaves any rotation already stored by the firmware untouched.
+    config["NVRAM"].update(
+        Add={"7C436110-AB2A-4BBB-A880-FE41995C9F82": {"ForceDisplayRotationInEFI": 270}},
+        WriteFlash=False,
+        LegacySchema={},
+    )
     config["PlatformInfo"].update(
         Automatic=False, UpdateDataHub=False, UpdateSMBIOS=False, UpdateNVRAM=False
     )
     uefi = config["UEFI"]
     uefi["APFS"]["EnableJumpstart"] = False
     uefi["Quirks"]["RequestBootVarRouting"] = False
-    uefi["Output"].update(TextRenderer="SystemText", Resolution="", ProvideConsoleGop=False)
+    uefi["ProtocolOverrides"]["AppleEg2Info"] = True
+    uefi["Output"].update(
+        TextRenderer="BuiltinGraphics", Resolution="", ProvideConsoleGop=True, DirectGopRendering=True
+    )
     misc = config["Misc"]
     misc["Debug"]["Target"] = 0
     misc["Boot"].update(ShowPicker=True, Timeout=0, LauncherOption="Disabled")

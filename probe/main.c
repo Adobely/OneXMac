@@ -49,19 +49,59 @@ static const CHAR16 *pixel_format_name(EFI_GRAPHICS_PIXEL_FORMAT format)
     }
 }
 
-static void print_gop(EFI_HANDLE console)
+static const EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE *current_gop_mode(EFI_HANDLE handle)
 {
     EFI_GRAPHICS_OUTPUT_PROTOCOL *gop;
-    EFI_STATUS status = BS->HandleProtocol(console, &GraphicsOutputProtocol, (VOID **)&gop);
-    if (EFI_ERROR(status) || !gop->Mode || !gop->Mode->Info) {
-        Print(L"Console GOP: unavailable on console output handle\n");
+    EFI_STATUS status = BS->HandleProtocol(handle, &GraphicsOutputProtocol, (VOID **)&gop);
+    if (EFI_ERROR(status) || !gop || !gop->Mode)
+        return NULL;
+
+    const EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE *mode = gop->Mode;
+    if (!mode->Info || mode->SizeOfInfo < sizeof(*mode->Info) || mode->Mode >= mode->MaxMode ||
+        !mode->Info->HorizontalResolution || !mode->Info->VerticalResolution)
+        return NULL;
+    return mode;
+}
+
+static void print_current_mode(const EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE *mode)
+{
+    const EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *info = mode->Info;
+    Print(L"%dx%d  %s  pixels/line %d  mode %d\n",
+          info->HorizontalResolution, info->VerticalResolution,
+          pixel_format_name(info->PixelFormat), info->PixelsPerScanLine, mode->Mode);
+}
+
+static void print_gop(EFI_HANDLE console)
+{
+    const EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE *mode = current_gop_mode(console);
+    if (mode) {
+        Print(L"Console GOP: ");
+        print_current_mode(mode);
         return;
     }
 
-    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *mode = gop->Mode->Info;
-    Print(L"Console GOP: %dx%d  %s  pixels/line %d\n",
-          mode->HorizontalResolution, mode->VerticalResolution,
-          pixel_format_name(mode->PixelFormat), mode->PixelsPerScanLine);
+    Print(L"Console GOP: unavailable on console output handle\n");
+    EFI_HANDLE *handles;
+    UINTN count;
+    EFI_STATUS status = BS->LocateHandleBuffer(ByProtocol, &GraphicsOutputProtocol, NULL,
+                                               &count, &handles);
+    if (status == EFI_NOT_FOUND) {
+        Print(L"GOP inventory: no protocol handles found\n");
+        return;
+    }
+    if (EFI_ERROR(status)) {
+        Print(L"GOP inventory unavailable: %r\n", status);
+        return;
+    }
+    for (UINTN i = 0; i < count; ++i) {
+        mode = current_gop_mode(handles[i]);
+        Print(L"GOP handle #%d: ", (UINT32)(i + 1));
+        if (mode)
+            print_current_mode(mode);
+        else
+            Print(L"current mode unavailable\n");
+    }
+    BS->FreePool(handles);
 }
 
 static void print_display_devices(void)

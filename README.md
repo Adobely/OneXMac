@@ -1,6 +1,6 @@
 # OneXMac · 在 OneXPlayer X1 Air 上原生启动 macOS Tahoe
 
-目标是在 X1 Air 上保留 Windows 11，通过 UEFI 选择 Windows Boot Manager 或 OpenCore，原生启动 x86_64 版 macOS Tahoe 26。现已取得 Windows 真机硬件记录。下一次实验从独立 U 盘启动，先验证固件菜单和内屏，再推进到 Tahoe 恢复环境。尚无该机器启动 Tahoe 或运行 Xe2 Metal 的记录。
+目标是在 X1 Air 上保留 Windows 11，通过 UEFI 选择 Windows Boot Manager 或 OpenCore，原生启动 x86_64 版 macOS Tahoe 26。X1 Air 已从 U 盘运行 x64 UEFI 探针，内屏能够显示完整结果。新版 OpenCore 菜单针对这块原生竖屏适配横握显示，真机方向、Tahoe 恢复环境与 Xe2 Metal 加速仍待验证。
 
 ## 已确认的真机配置
 
@@ -9,10 +9,12 @@
 | 项目 | 实测值 |
 | --- | --- |
 | Arc 140V | PCI `8086:64A0`，子系统 `22128086`，修订 `04` |
-| 内屏 | `YHBX1P23`，硬件 ID `MONITOR\HSX0A23`。物理连接方式待核实 |
+| 内屏 | `YHBX1P23`，硬件 ID `MONITOR\HSX0A23`。机主确认内屏原生竖置，横握时旧版探针画面需要逆时针转 90°。物理连接方式待核实 |
 | NVMe 控制器 | `1DEE:2268`（修订 `03`）和 `1E4B:1602`（修订 `01`）。尚未将各控制器对应到具体 SSD |
 | 当前 Windows 和系统启动文件 | HS-SSD-DK4000 2048G，本次为磁盘 1，约 1908 GiB，`IsBoot=True`、`IsSystem=True` |
 | 另一块 SSD | BIWIN Mini SSD 512GB，本次为磁盘 0，约 477 GiB，两项均为 `False`。盘中内容及用途待机主确认 |
+
+真机 UEFI 内屏照片显示 CPUID `000B06D1`（family 6、model 189、stepping 1），PCI 显示设备为 `0000:00:02.0 8086:64A0`，修订 `04`、类别 `030000`。旧探针在控制台输出句柄上未取得 GOP（Graphics Output Protocol）模式，照片没有提供固件分辨率。新版遇到这种情况时会继续枚举其他 GOP 句柄并报告可读取的模式。
 
 壹号本公布的 X1 Air 采用 258V，Intel 的 258V 规格也列出 Arc 140V。该 SKU 和配备 130V 的 226V 均可报告设备 ID `64A0`，所以真机记录要同时保留 CPU 完整型号和显卡 PCI ID。[壹号本 X1 Air 公告](https://onexplayerstore.com/blogs/weekly-blog/onexplayer-2025-fall-launch-x1-air-sugar-1-onexgpu-lite-unveiled) · [Intel 258V 规格](https://www.intel.com/content/www/us/en/products/sku/240957/intel-core-ultra-7-processor-258v-12m-cache-up-to-4-80-ghz/specifications.html) · [Intel 226V 规格](https://www.intel.com/content/www/us/en/products/sku/240960/intel-core-ultra-5-processor-226v-8m-cache-up-to-4-50-ghz/specifications.html)
 
@@ -44,11 +46,11 @@ Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorConnectionParams -Filte
 
 ## 从 U 盘验证 OpenCore 和内屏
 
-这台机器下一步可以直接测试 OpenCore。将菜单测试包解压到一个已有 FAT32 分区、没有 EFI 启动文件的备用 U 盘根目录。接入键盘，从固件的一次性菜单选择 U 盘，选中 **X1 Hardware Probe** 后按回车。拍下包含 `Console GOP` 和 `PCI display` 的屏幕，按任意键会返回菜单。关机后拔掉 U 盘即可从原有 Windows Boot Manager 启动。当前包只提供启动前检测。[下载 OpenCore 菜单测试包](https://raw.githubusercontent.com/Adobely/OneXMac/main/boot/prebuilt/OneXMac-UEFI-menu.zip) · [操作与构建步骤](boot/README.md)
+新版 OpenCore 菜单和从菜单启动的探针共用逆时针 90° 的文字输出。沿用之前的 FAT32 测试 U 盘即可。先将 U 盘根目录的旧 `EFI` 文件夹备份到电脑，再将新版包里的 `EFI` 复制到 U 盘根目录并替换同名文件。按上次的方法从 U 盘启动，横握机器进入 **X1 Hardware Probe**。拍下带有 `Console GOP`、可能出现的 `GOP handle` 和 `PCI display` 的屏幕。按任意键可返回菜单。[下载横屏版 OpenCore 菜单](https://raw.githubusercontent.com/Adobely/OneXMac/main/boot/prebuilt/OneXMac-UEFI-menu.zip) · [操作与构建步骤](boot/README.md)
 
-若 OpenCore 菜单没有出现，可以用另一个 FAT32 U 盘直接启动同一探针，区分故障发生在固件加载 EFI 应用时，还是在 OpenCore 启动后。直接启动包解压后，程序位于 `EFI\BOOT\BOOTX64.EFI`。如果固件提示 `Security Violation`，记下原文即可。[直接启动探针](https://raw.githubusercontent.com/Adobely/OneXMac/main/probe/prebuilt/X1-USB-Preflight-x64.zip)
+单独启动探针会保留固件自身的显示方向，可用于对照 OpenCore 接管前后的输出模式。若横屏菜单显示异常，可将 U 盘的 `EFI` 还原为备份版本。[直接启动探针](https://raw.githubusercontent.com/Adobely/OneXMac/main/probe/prebuilt/X1-USB-Preflight-x64.zip) · [旧版菜单包](https://raw.githubusercontent.com/Adobely/OneXMac/26bf49bd04c603f3ac8c2308ed3966fb72e269fd/boot/prebuilt/OneXMac-UEFI-menu.zip)
 
-两条路径均已在 QEMU/OVMF 的虚拟 USB 设备上测试。虚拟固件提供了 `1280×800 BGRX8` 的 GOP 模式和 `1234:1111` 的虚拟显卡，按键后探针正常返回。这些数值来自虚拟机，X1 Air 实测时保留其实际输出。
+横屏版已在 QEMU/OVMF 的 `800×1280` 虚拟竖屏上启动。从原始帧缓冲确认了菜单、探针结果和按键返回后的菜单均逆时针转了 90°。测试中探针读到 OpenCore 提供的 `1280×800` 逻辑模式，真机内屏的模式需另行读取。
 
 若已有 x64 UEFI Shell，亦可解压 `probe/prebuilt/X1Probe-x64.zip` 后从 Shell 运行 `X1Probe.efi`。在 x86_64 Debian/Ubuntu 上安装 `build-essential`、`binutils`、`gnu-efi` 3.x 和 `zip` 后，执行 `make -C probe` 可构建 Shell 版本，执行 `make -C probe usb` 可生成直接启动包。
 

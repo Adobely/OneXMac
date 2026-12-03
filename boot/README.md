@@ -1,10 +1,10 @@
 # X1 Air 的 OpenCore 启动菜单实验
 
-这个 U 盘用来验证 X1 Air 的固件能否启动 OpenCore，以及内屏和键盘能否在系统加载前使用。当前菜单设为手动选择，仅登记了 X1 Hardware Probe。Windows 仍可从固件原有的 Windows Boot Manager 启动。Tahoe Recovery 及已安装的 macOS 属于后续实验。[下载菜单测试包](https://raw.githubusercontent.com/Adobely/OneXMac/main/boot/prebuilt/OneXMac-UEFI-menu.zip)
+X1 Air 的内屏原生竖置。这个包让 OpenCore 菜单和从菜单启动的探针逆时针旋转 90°，目标是让横握设备时文字正向可读。固件自身的启动菜单采用固件的方向设置。OpenCore 当前只登记了 X1 Hardware Probe，Windows 可从固件原有的 Windows Boot Manager 启动。[下载横屏菜单测试包](https://raw.githubusercontent.com/Adobely/OneXMac/main/boot/prebuilt/OneXMac-UEFI-menu.zip)
 
-1. 准备一个已有 FAT32 分区的备用 U 盘。选没有现有 EFI 启动文件的盘，解压测试包到根目录。确认能看到 `U盘:\EFI\BOOT\BOOTX64.EFI` 和 `U盘:\EFI\OC\config.plist`。
+1. 更新已有的 OneXMac 测试 U 盘时，将原来的 `EFI` 文件夹备份到电脑。从新版 ZIP 里把 `EFI` 复制到 U 盘根目录并替换同名文件，保留现有 FAT32 分区。第一次制作可使用没有其他启动文件的 FAT32 备用 U 盘。确认能看到 `U盘:\EFI\BOOT\BOOTX64.EFI` 和 `U盘:\EFI\OC\config.plist`。
 2. 接上键盘，重启后在固件的一次性启动菜单里选择该 U 盘的 UEFI 项。Windows 11 也可以通过按住 Shift 点击“重启”进入高级启动。如果“使用设备”列出了这个 U 盘，也可以在这里选它。若固件拒绝未签名应用，拍下报错即可。
-3. 看到 **OpenCore Boot Menu**，选 **X1 Hardware Probe** 并按回车。拍下完整结果，尤其是 `Console GOP` 和 `PCI display`，注明用的是内屏还是外接屏。如果黑屏，记录最后看到的文字及发生在按回车之前还是之后。
+3. 横握机器，看到 **OpenCore Boot Menu** 后选 **X1 Hardware Probe** 并按回车。检查两页文字的方向，拍下 `Console GOP`、可能出现的 `GOP handle` 和 `PCI display`。句柄编号用于区分输出，仅凭编号无法确定哪个连接内屏。若新包显示异常，可用备份还原测试 U 盘。
 4. 按任意键返回 OpenCore，再选 **Shutdown**。关机后拔掉 U 盘，通过原来的 Windows Boot Manager 启动 Windows。
 
 ## 如何重建
@@ -17,4 +17,6 @@ py -3 .\boot\build_picker.py .\OpenCore-1.0.8-RELEASE.zip .\OneXMac-UEFI-menu.zi
 
 构建程序核对上游 ZIP 的 SHA-256，读取其中原版 x64 引导文件，生成新的 ZIP。输出路径需为新文件。Linux 可使用 `python3` 和相应的路径。探针来自项目内的可移动介质构建，可用 `make -C probe usb` 重建。
 
-配置关闭系统卷扫描和苹果平台身份注入，只启动指定的 EFI 工具。主板自身的 Secure Boot 决定固件是否接受 U 盘上的程序。OpenCore 已设置为显示菜单并等待选择，LauncherOption 为 Disabled。配置通过同一发行包的 ocvalidate，并在 QEMU/OVMF 实测从 FAT32 USB 启动、进入探针、按键返回菜单。X1 Air 的结果需要现场验证。
+配置启用 `ProvideConsoleGop`、`DirectGopRendering`、`AppleEg2Info` 和 `BuiltinGraphics`。OpenCore 1.0.8 的 `ForceDisplayRotationInEFI=270` 会将画面在原生帧缓冲上逆时针旋转 90°。该包以易失变量提供此值，固件若已有同名变量则保留原值。旋转依赖可直接绘制的 GOP。[OpenCore 1.0.8 的像素映射](https://github.com/acidanthera/OpenCorePkg/blob/6fe4d15cb66596d99d8cfedce69d8fc6dad71886/Library/OcBlitLib/OcBlitLib.c#L138-L164)
+
+配置通过同一版本的 ocvalidate。QEMU/OVMF 的 800×1280 虚拟竖屏已验证从 FAT32 USB 启动、菜单与探针均逆时针旋转、按键返回菜单。X1 Air 内屏已显示过上一版探针，本次方向修正仍待真机复测。
