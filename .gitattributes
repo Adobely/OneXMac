@@ -2,3 +2,5 @@ boot/Install-LunarMac.sh text eol=lf
 boot/Switch-Profile.cmd text eol=lf
 x1/*.sh text eol=lf
 x1/Switch-Profile.cmd text eol=lf
+x1/*.command text eol=lf
+x1/Switch-v14.cmd text eol=lf

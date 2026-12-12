@@ -8,11 +8,11 @@ export SOURCE_DATE_EPOCH ?= 0
 .PHONY: usb
 usb: prebuilt/X1-USB-Preflight-x64.zip
 
-build/X1Probe.efi build/X1ProbeUSB.efi build/X1Modes.efi: build/%.efi: build/%.so
+build/X1Probe.efi build/X1ProbeUSB.efi build/X1Modes.efi build/X1Layout.efi: build/%.efi: build/%.so
 	$(OBJCOPY) -j .text -j .rodata -j .sdata -j .data -j .dynamic -j .dynsym \
 		-j .rel -j .rela -j .reloc --target=efi-app-x86_64 $< $@
 
-build/X1Probe.so build/X1ProbeUSB.so build/X1Modes.so: build/%.so: build/%.o
+build/X1Probe.so build/X1ProbeUSB.so build/X1Modes.so build/X1Layout.so: build/%.so: build/%.o
 	$(LD) -nostdlib -z nocombreloc -T $(EFI_LIBDIR)/elf_x86_64_efi.lds \
 		-shared -Bsymbolic --no-undefined $(EFI_LIBDIR)/crt0-efi-x86_64.o \
 		$< -L$(EFI_LIBDIR) -lefi -lgnuefi -o $@
@@ -20,7 +20,8 @@ build/X1Probe.so build/X1ProbeUSB.so build/X1Modes.so: build/%.so: build/%.o
 build/X1ProbeUSB.o: PROBE_VARIANT := -DX1_REMOVABLE_BOOT
 build/X1Probe.o build/X1ProbeUSB.o: main.c
 build/X1Modes.o: modes.c
-build/X1Probe.o build/X1ProbeUSB.o build/X1Modes.o: Makefile
+build/X1Layout.o: layout.c
+build/X1Probe.o build/X1ProbeUSB.o build/X1Modes.o build/X1Layout.o: Makefile
 	mkdir -p build
 	$(CC) -I$(EFI_INCDIR) -I$(EFI_INCDIR)/x86_64 -DGNU_EFI_USE_MS_ABI $(PROBE_VARIANT) \
 		-std=gnu11 -Wall -Wextra -Werror -O2 -fpic -ffreestanding -fshort-wchar \

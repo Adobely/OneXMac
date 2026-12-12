@@ -6,8 +6,8 @@ die() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
 action=${1:---check}
 volume=${2:-LunarMac}
 case "$action" in
-    --check|--install|--install-register) ;;
-    *) die 'Usage: sh Install-LunarMac.sh [--check|--install|--install-register] [APFS volume name]' ;;
+    --check|--install|--install-register|--check-running|--finish) ;;
+    *) die 'Usage: sh Install-LunarMac.sh [--check|--install|--install-register|--check-running|--finish] [APFS volume name]' ;;
 esac
 [ "$#" -le 2 ] && [ -n "$volume" ] || die 'Supply one APFS system volume name.'
 [ "$(uname -s)" = Darwin ] || die 'Run on macOS or in macOS Recovery.'
@@ -46,12 +46,24 @@ while get "$apfs" "Containers.$i.ContainerReference" >/dev/null; do
         if [ "$(printf %s "$name" | tr '[:upper:]' '[:lower:]')" = "$(printf %s "$volume" | tr '[:upper:]' '[:lower:]')" ]; then
             [ -z "$match" ] || die 'Multiple volumes have that name.'
             match=Containers.$i
+            system_volume=$match.Volumes.$j
         fi
         j=$((j+1))
     done
     i=$((i+1))
 done
 [ -n "$match" ] || die "Cannot find APFS volume $volume. Check diskutil apfs list."
+case "$action" in
+    --check-running|--finish)
+        [ "$volume" = LunarMac ] || die 'Automatic install requires LunarMac.'
+        diskutil info -plist / > "$work/root.plist"
+        running=$(get "$work/root.plist" APFSContainerReference || get "$work/root.plist" ParentWholeDisk)
+        [ "$running" = "$(get "$apfs" "$match.ContainerReference")" ] &&
+            [ "$(get "$apfs" "$system_volume.Roles.0")" = System ] &&
+            [ "$(get "$work/root.plist" VolumeName | tr '[:upper:]' '[:lower:]')" = lunarmac ] ||
+            die 'Boot the LunarMac System volume, not Recovery or another installation.'
+        ;;
+esac
 if get "$apfs" "$match.PhysicalStores.1.DeviceIdentifier" >/dev/null; then
     die 'Multi-disk APFS containers are unsupported.'
 fi
@@ -84,26 +96,42 @@ diskutil info -plist "$esp" > "$work/part.plist"
 [ "$(get "$work/part.plist" ParentWholeDisk)" = "$disk" ] || die 'EFI disk mismatch.'
 [ "$(get "$work/part.plist" Content)" = EFI ] || die 'Not an EFI partition.'
 printf 'BIWIN EFI = %s. Source = %s\n' "$esp" "$src"
-if [ "$action" = --check ]; then
+if [ "$action" = --check ] || [ "$action" = --check-running ]; then
     echo 'Disk mapping only. No changes made.'
     exit 0
 fi
 bootargs=$(get "$config" NVRAM.Add.7C436110-AB2A-4BBB-A880-FE41995C9F82.boot-args)
 case " $bootargs " in
     *" -intelxe_nofb "*) die 'Setup-GOP is temporary. Test a normal profile before installing.' ;;
+    *" x1profile=14Panel "*|*" x1profile=14Both "*|*" x1profile=14Fit "*)
+        die 'Temporary USB profile. Reboot with Start or Daily first.' ;;
 esac
+if [ "$action" = --finish ]; then
+    kit=${src%/EFI}
+    active=" $(sysctl -n kern.bootargs) "
+    case "$active" in
+        *" x1profile=14Start "*) tested=Start ;;
+        *" x1profile=14Daily "*) tested=Daily ;;
+        *) die 'The running system did not boot a final v14 profile.' ;;
+    esac
+    cmp -s "$config" "$kit/Profiles/$tested/config.plist" || die 'USB and running profile differ.'
+    (cd "$kit" && shasum -a 256 -c Kit.sha256 >/dev/null) || die 'Kit verification failed.'
+fi
 [ "$(id -u)" = 0 ] || die 'Use Recovery Terminal or sudo.'
 [ -z "$(get "$work/part.plist" MountPoint || :)" ] || die "Unmount $esp before installing."
 if [ "$action" = --install-register ]; then
     [ "$(get "$config" UEFI.Quirks.RequestBootVarRouting)" = true ] || die 'Boot variable routing is required.'
     echo 'The internal OpenCore will register itself FIRST in firmware when launched.'
 fi
-printf 'Type INSTALL-BIWIN to copy the tested EFI to %s: ' "$esp"
-read -r answer
-[ "$answer" = INSTALL-BIWIN ] || die 'Cancelled.'
+if [ "$action" != --finish ]; then
+    printf 'Type INSTALL-BIWIN to copy the tested EFI to %s: ' "$esp"
+    read -r answer
+    [ "$answer" = INSTALL-BIWIN ] || die 'Cancelled.'
+fi
 # Recheck hardware after the confirmation prompt, before mounting anything.
 diskutil info -plist "$disk" > "$work/confirmed.plist"
 [ "$(get "$work/confirmed.plist" MediaName)" = "$media" ] &&
+    [ "$(get "$work/confirmed.plist" TotalSize || get "$work/confirmed.plist" Size || get "$work/confirmed.plist" DiskSize)" = "$size" ] &&
     [ "$(get "$work/confirmed.plist" Internal)" = true ] || die 'Physical disk changed.'
 diskutil info -plist "$esp" > "$work/confirmed-part.plist"
 [ "$(get "$work/confirmed-part.plist" Content)" = EFI ] &&
@@ -119,6 +147,7 @@ actual=$(get "$work/mounted.plist" MountPoint)
 [ "$(get "$work/mounted.plist" ParentWholeDisk)" = "$disk" ] || die 'Disk changed.'
 [ "$(get "$work/mounted.plist" Content)" = EFI ] || die 'Target partition changed.'
 [ "$(get "$work/mounted.plist" DeviceIdentifier)" = "$esp" ] || die 'Wrong device mounted.'
+[ "$(get "$work/mounted.plist" DiskUUID || :)" = "$(get "$work/part.plist" DiskUUID || :)" ] || die 'Mounted EFI identifier changed.'
 dest=$work/esp/EFI
 [ ! -e "$dest/Microsoft" ] || die 'Windows boot files detected.'
 [ ! -e "$dest/OC" ] && [ ! -e "$dest/BOOT" ] || die 'Existing OC or BOOT found. No replacements made.'
@@ -126,6 +155,9 @@ mkdir -p "$dest"
 stage=$(mktemp -d "$dest/X1stage.XXXXXXXX")
 cp -R "$src/OC" "$src/BOOT" "$stage/"
 diff -qr "$src/OC" "$stage/OC" && diff -qr "$src/BOOT" "$stage/BOOT" || die 'Copy verification failed.'
+if [ "$action" = --finish ]; then
+    cmp -s "$stage/OC/config.plist" "$kit/Profiles/$tested/config.plist" || die 'Staged profile mismatch.'
+fi
 if [ "$action" = --install-register ]; then
     plutil -replace Misc.Boot.LauncherOption -string Full "$stage/OC/config.plist"
     plutil -convert xml1 "$stage/OC/config.plist"

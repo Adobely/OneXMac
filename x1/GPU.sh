@@ -14,19 +14,19 @@ items=(Extensions/IntelXeFB.kext Extensions/NMXAccel.kext Extensions/NMXAGDC.kex
        GPUBundles/NVMTLDriverLib.bundle GPUBundles/nvmtl GPUBundles/nvmtl-allow.txt)
 case "$action" in
     check|install)
-        [ -f payload.tar ] && [ -f payload.sha256 ] || die '请在完整 v13 包内运行。'
+        [ -f payload.tar ] && [ -f payload.sha256 ] || die '请在完整的 X1Air 文件夹内运行。'
         digest=7fd23d55dc331c537bbb53feeaa833259af84f61457b8edac4c07c23d0e69339
-        [ "$(cat payload.sha256)" = "$digest  payload.tar" ] || die '请使用 v13 随包载荷，不能混用 v12。'
-        shasum -a 256 -c payload.sha256 || die 'v13 驱动包不完整，请重新解压。'
+        [ "$(cat payload.sha256)" = "$digest  payload.tar" ] || die '请使用随包载荷，不能混用 v12。'
+        shasum -a 256 -c payload.sha256 || die '驱动包不完整，请重新解压。'
         args=" $(sysctl -n kern.bootargs) "
         for need in -intelxe_allow_lnl intelxefb_hidpi=1 amfi_get_out_of_my_way=0x1; do
-            case "$args" in *" $need "*) ;; *) die "当前 EFI 缺少 $need，请从 v13 Daily 启动。" ;; esac
+            case "$args" in *" $need "*) ;; *) die "当前 EFI 缺少 $need，请从本版正常配置启动。" ;; esac
         done
         case "$args" in *" -intelxe_nofb "*|*" -intelxefb_noscale "*|*" -intelxefb_norotate "*|*" -intelxe_off "*) die '当前启动配置禁止正常显示或旋转。' ;; esac
         loaded=$(kmutil showloaded 2>/dev/null || :)
         echo "$loaded" | grep -Ei 'io\.github\.yusufklncc\.IntelXe([[:space:](]|$)' >/dev/null || die '未检测到 EFI 注入的 IntelXe，先核对启动盘。'
         [ ! -e "$base/GPUBundles/NVMTLDriver.bundle" ] || die '检测到其他版本的 NVMTLDriver.bundle，请先核对，未覆盖。'
-        [ ! -e "$backup" ] || die '有 v13 备份，不能再次覆盖。先检查上次安装状态。'
+        [ ! -e "$backup" ] || die '已有 OneXMac 驱动备份，不能再次覆盖。先检查上次安装状态。'
         [ "$action" != check ] || { echo '预检通过，尚未安装。'; exit 0; } ;;
     rollback)
         [ -f "$backup/installed" ] || die '没有找到此工具已完成的安装记录。' ;;
@@ -117,7 +117,7 @@ committed=1
 trap 'exit 1' HUP INT TERM
 if [ "$action" = rollback ]; then
     mv "$backup" "$work/previous"
-    echo '已恢复 v13 安装前的组件，请重启。'
+    echo '已恢复本次安装前的组件，请重启。'
 else
     echo '写入完成。若系统设置“隐私与安全性”提示批准扩展，请核对后允许。然后重启，运行 bash Check.sh。'
 fi

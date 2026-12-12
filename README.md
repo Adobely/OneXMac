@@ -2,7 +2,15 @@
 
 机主已在 BIWIN Mini SSD 512GB 上安装 macOS Tahoe，使用 v12 U 盘可进入设置助理。当前问题是内屏竖置、外接屏画面底部被裁切，以及拔掉 U 盘后缺少独立的 macOS 引导。Windows Boot Manager 在另一块 2 TB SSD 上。
 
-## Tahoe v13 · X1 Air 日常测试
+## Tahoe v14 · 重新制作 U 盘与迁移引导
+
+**[下载 OneXMac-X1Air-v14.zip 完整引导与驱动包](https://raw.githubusercontent.com/Adobely/OneXMac/refs/heads/download-v14/OneXMac-X1Air-v14.zip)** · [一步一步安装和回退](docs/x1-v14.md) · [SHA-256](https://raw.githubusercontent.com/Adobely/OneXMac/refs/heads/download-v14/SHA256SUMS.txt)
+
+从干净的 FAT32 U 盘启动已装好的 LunarMac，首次直接选 LunarMac。1 号保留固件默认显示模式，2 号可单独试验登录前的 IntelXeFB。桌面运行 OneXMac.command 安装图形组件，重启后再次运行，检查 Metal、横屏和当前配置，确认目标盘后自动复制到 BIWIN。保留现有 Windows 引导。包内没有 macOS 系统镜像。请先阅读实验性驱动和安全设置说明。
+
+X1 Air BIOS 2.05 的固件模式页实测 GOP #0 为 2560×1600，行跨度仅 1600 像素。v14 不再默认请求 1600×2560，也不使用早先的强制旋转。启动画面、登录窗口和桌面由不同组件绘制，当前仍待真机验证。
+
+## Tahoe v13 · 旧版下载
 
 **[直接下载 OneXMac-X1Air-v13.zip 完整离线包](https://raw.githubusercontent.com/Adobely/OneXMac/refs/heads/download-v13/OneXMac-X1Air-v13.zip)** · [发布页与校验值](https://github.com/Adobely/OneXMac/releases/tag/v13)
 
