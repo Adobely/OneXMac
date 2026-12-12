@@ -2,7 +2,13 @@
 
 机主已在 BIWIN Mini SSD 512GB 上安装 macOS Tahoe，使用 v12 U 盘可进入设置助理。当前问题是内屏竖置、外接屏画面底部被裁切，以及拔掉 U 盘后缺少独立的 macOS 引导。Windows Boot Manager 在另一块 2 TB SSD 上。
 
-## Tahoe v12.1 测试版
+## Tahoe v13 · X1 Air 日常测试
+
+[Arc 140V 安装、2560×1600 内屏试转与 BE201 Wi-Fi](docs/x1-v13.md) · [专用包构建脚本](boot/build_x1.py)
+
+v13 从机主自己的 v12 EFI 生成。Daily 恢复 IntelXeFB 所需的缩放功能，加入针对 Tahoe 26.4 及以上 26.x 的 AirportItlwm。支持预览内屏方向和用户登录后自动旋转。先在 U 盘试用，保留原引导。含 SMBIOS 的完整包只供机主私下使用。
+
+## Tahoe v12.1 初始化测试版
 
 [下载 v12.1 更新工具](https://raw.githubusercontent.com/Adobely/OneXMac/main/boot/prebuilt/OneXMac-Tahoe-v12.1-Update.zip) · [显示方案、首次设置与 BIWIN 安装步骤](docs/tahoe-v12.md)
 
