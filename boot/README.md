@@ -1,5 +1,7 @@
 # X1 Air 的 OpenCore 启动菜单实验
 
+**历史诊断包**。本版在 X1 Air 真机上出现黑屏，只用于重现实验。已安装 Tahoe 的设备请查看 [v12.1 更新指南](../docs/tahoe-v12.md)。
+
 X1 Air 的内屏原生竖置。这个包让 OpenCore 菜单和从菜单启动的探针逆时针旋转 90°，目标是让横握设备时文字正向可读。固件自身的启动菜单采用固件的方向设置。OpenCore 当前只登记了 X1 Hardware Probe，Windows 可从固件原有的 Windows Boot Manager 启动。[下载横屏菜单测试包](https://raw.githubusercontent.com/Adobely/OneXMac/main/boot/prebuilt/OneXMac-UEFI-menu.zip)
 
 1. 更新已有的 OneXMac 测试 U 盘时，将原来的 `EFI` 文件夹备份到电脑。从新版 ZIP 里把 `EFI` 复制到 U 盘根目录并替换同名文件，保留现有 FAT32 分区。第一次制作可使用没有其他启动文件的 FAT32 备用 U 盘。确认能看到 `U盘:\EFI\BOOT\BOOTX64.EFI` 和 `U盘:\EFI\OC\config.plist`。
@@ -19,4 +21,4 @@ py -3 .\boot\build_picker.py .\OpenCore-1.0.8-RELEASE.zip .\OneXMac-UEFI-menu.zi
 
 配置启用 `ProvideConsoleGop`、`DirectGopRendering`、`AppleEg2Info` 和 `BuiltinGraphics`。OpenCore 1.0.8 的 `ForceDisplayRotationInEFI=270` 会将画面在原生帧缓冲上逆时针旋转 90°。该包以易失变量提供此值，固件若已有同名变量则保留原值。旋转依赖可直接绘制的 GOP。[OpenCore 1.0.8 的像素映射](https://github.com/acidanthera/OpenCorePkg/blob/6fe4d15cb66596d99d8cfedce69d8fc6dad71886/Library/OcBlitLib/OcBlitLib.c#L138-L164)
 
-配置通过同一版本的 ocvalidate。QEMU/OVMF 的 800×1280 虚拟竖屏已验证从 FAT32 USB 启动、菜单与探针均逆时针旋转、按键返回菜单。X1 Air 内屏已显示过上一版探针，本次方向修正仍待真机复测。
+配置通过同一版本的 ocvalidate。QEMU/OVMF 的 800×1280 虚拟竖屏已验证从 FAT32 USB 启动、菜单与探针均逆时针旋转、按键返回菜单。X1 Air 内屏已显示过上一版探针，强制旋转后真机黑屏。

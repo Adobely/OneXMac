@@ -1,2 +1,7 @@
 x1-hardware*.json
 probe/build/
+__pycache__/
+EFI.zip
+EFI/
+Profiles/
+*-Private.zip

@@ -1,6 +1,12 @@
 # OneXMac · 在 OneXPlayer X1 Air 上原生启动 macOS Tahoe
 
-目标是在 X1 Air 上保留 Windows 11，通过 UEFI 选择 Windows Boot Manager 或 OpenCore，原生启动 x86_64 版 macOS Tahoe 26。X1 Air 已从 U 盘运行 x64 UEFI 探针，内屏能够显示完整结果。新版 OpenCore 菜单针对这块原生竖屏适配横握显示，真机方向、Tahoe 恢复环境与 Xe2 Metal 加速仍待验证。
+机主已在 BIWIN Mini SSD 512GB 上安装 macOS Tahoe，使用 v12 U 盘可进入设置助理。当前问题是内屏竖置、外接屏画面底部被裁切，以及拔掉 U 盘后缺少独立的 macOS 引导。Windows Boot Manager 在另一块 2 TB SSD 上。
+
+## Tahoe v12.1 测试版
+
+[下载 v12.1 更新工具](https://raw.githubusercontent.com/Adobely/OneXMac/main/boot/prebuilt/OneXMac-Tahoe-v12.1-Update.zip) · [显示方案、首次设置与 BIWIN 安装步骤](docs/tahoe-v12.md)
+
+已有专用版的机主直接按说明更新原 U 盘。公开工具需要配合自己的 v12 IntelXe `EFI.zip`，用于保留本机标识。默认在进入 macOS 前请求 1920×1080，并限制 IntelXeFB 的缩放模式。先验证画面，再从 macOS 或恢复终端复制到 BIWIN 自己的 EFI 分区。实机显示接管和固件启动项仍需验证。
 
 ## 已确认的真机配置
 
@@ -12,7 +18,7 @@
 | 内屏 | `YHBX1P23`，硬件 ID `MONITOR\HSX0A23`。机主确认内屏原生竖置，横握时旧版探针画面需要逆时针转 90°。物理连接方式待核实 |
 | NVMe 控制器 | `1DEE:2268`（修订 `03`）和 `1E4B:1602`（修订 `01`）。尚未将各控制器对应到具体 SSD |
 | 当前 Windows 和系统启动文件 | HS-SSD-DK4000 2048G，本次为磁盘 1，约 1908 GiB，`IsBoot=True`、`IsSystem=True` |
-| 另一块 SSD | BIWIN Mini SSD 512GB，本次为磁盘 0，约 477 GiB，两项均为 `False`。盘中内容及用途待机主确认 |
+| Tahoe 目标盘 | BIWIN Mini SSD 512GB，Windows 曾列为磁盘 0，约 477 GiB。机主报告系统卷名约为 `LunarMac` |
 
 真机 UEFI 内屏照片显示 CPUID `000B06D1`（family 6、model 189、stepping 1），PCI 显示设备为 `0000:00:02.0 8086:64A0`，修订 `04`、类别 `030000`。旧探针在控制台输出句柄上未取得 GOP（Graphics Output Protocol）模式，照片没有提供固件分辨率。新版遇到这种情况时会继续枚举其他 GOP 句柄并报告可读取的模式。
 
@@ -44,9 +50,9 @@ Tahoe 保留了若干 Intel Mac 的启动支持。Apple 的机型清单中没有
 Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorConnectionParams -Filter 'Active = TRUE' | Select-Object VideoOutputTechnology
 ```
 
-## 从 U 盘验证 OpenCore 和内屏
+## 早期 UEFI 诊断记录
 
-新版 OpenCore 菜单和从菜单启动的探针共用逆时针 90° 的文字输出。沿用之前的 FAT32 测试 U 盘即可。先将 U 盘根目录的旧 `EFI` 文件夹备份到电脑，再将新版包里的 `EFI` 复制到 U 盘根目录并替换同名文件。按上次的方法从 U 盘启动，横握机器进入 **X1 Hardware Probe**。拍下带有 `Console GOP`、可能出现的 `GOP handle` 和 `PCI display` 的屏幕。按任意键可返回菜单。[下载横屏版 OpenCore 菜单](https://raw.githubusercontent.com/Adobely/OneXMac/main/boot/prebuilt/OneXMac-UEFI-menu.zip) · [操作与构建步骤](boot/README.md)
+旧的逆时针 90° 菜单在这台 X1 Air 上出现黑屏，仅保留作开发对照。它只运行探针，无法启动已安装的 Tahoe。日常测试请用上方 v12.1。[旧版实验记录](boot/README.md)
 
 单独启动探针会保留固件自身的显示方向，可用于对照 OpenCore 接管前后的输出模式。若横屏菜单显示异常，可将 U 盘的 `EFI` 还原为备份版本。[直接启动探针](https://raw.githubusercontent.com/Adobely/OneXMac/main/probe/prebuilt/X1-USB-Preflight-x64.zip) · [旧版菜单包](https://raw.githubusercontent.com/Adobely/OneXMac/26bf49bd04c603f3ac8c2308ed3966fb72e269fd/boot/prebuilt/OneXMac-UEFI-menu.zip)
 
@@ -61,7 +67,7 @@ Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorConnectionParams -Filte
 | 1. 原装系统 | 上述 JSON，注明使用了内屏还是外接显示器，并记录连接方式 | CPU SKU、PCI 设备和固件版本，作为后续对照 |
 | 2. UEFI | 从 U 盘运行 X1Probe，拍下 CPU 和当前 GOP 模式，并注明在哪块屏上看到输出 | 固件能否从可移动介质运行 x64 EFI 应用，以及内屏在此阶段是否能显示。GOP 是 UEFI 的图形输出协议 |
 | 3. x86_64 Tahoe 恢复环境 | 记录具体 Tahoe build、OpenCore 版本和启动介质，从启动菜单到最后可见输出按顺序拍照。进入恢复终端后记录 `uname -m` 和 `sw_vers` | 引导菜单、Darwin 内核和恢复环境是三个不同的进度点。若画面消失，最后一张照片只定位到最后可见阶段 |
-| 4. 外置盘系统 | 选定外置目标盘后测试启动，在桌面记录内屏、外屏、USB 输入与目标盘情况 | 已安装系统能否启动，各外设是否可用 |
+| 4. BIWIN 上的系统 | 在 BIOS 中选择 BIWIN 并测试启动，在桌面记录内屏、外屏、USB 输入与目标盘情况 | 已安装系统能否启动，各外设是否可用 |
 | 5. Xe2 加速 | 记录 `system_profiler SPDisplaysDataType`，用 Metal 小程序选定该 GPU，提交命令并核对读回结果 | 该 GPU 能否执行 Metal 工作负载。仅有桌面画面或设备名称还不足以判定 |
 
-双系统初期从固件的一次性菜单进入 U 盘，日常使用继续选 Windows Boot Manager。待 Tahoe 恢复终端能报告 `x86_64` 和实际的 26.x 构建号，再测试恢复环境是否识别网络与候选目标盘。机主确认用途和备份后，才在选定的独立目标盘安装 Tahoe，把最终验证过的 OpenCore 放在该盘自己的 EFI 系统分区。磁盘号可能随环境改变，安装前按型号、容量和分区重新识别。[OpenCore 双盘指南](https://dortania.github.io/OpenCore-Multiboot/empty/diffdisk.html) · [Intel 恢复介质说明](https://dortania.github.io/OpenCore-Install-Guide/installer-guide/windows-install.html)
+当前验证重点是机主已装好的 Tahoe 首次设置和 BIWIN 独立引导。选择 Windows 时从固件直接启动 Windows Boot Manager。磁盘号可能随环境改变，安装前按型号、容量和分区重新识别。[OpenCore 双盘指南](https://dortania.github.io/OpenCore-Multiboot/empty/diffdisk.html) · [Intel 恢复介质说明](https://dortania.github.io/OpenCore-Install-Guide/installer-guide/windows-install.html)
