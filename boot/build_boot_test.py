@@ -5,7 +5,7 @@ import plistlib
 from pathlib import Path
 from zipfile import ZipFile
 
-from build_tahoe import add_file, ROOT
+from build_tahoe import add_file, make_profile, ROOT
 from build_x1 import WIFI, WIFI_EXE, WIFI_HASH
 
 # Only the published test config is safe to place in this public add-on.
@@ -48,9 +48,23 @@ def build(archive, dest):
         add_file(out, "README.txt", (ROOT / "docs/x1-exitbs.md").read_bytes())
 
 
+def build_login(archive, dest):
+    """Reuse the internal panel test, with the mode viewer shipped on v13 USBs."""
+    with ZipFile(archive) as source:
+        old = checked(source, "Profiles/Original/config.plist", ORIGINAL)
+        viewer = ROOT / "probe/prebuilt/X1Modes.efi"
+        checked(source, "EFI/OC/Tools/X1Modes.efi", hashlib.sha256(viewer.read_bytes()).hexdigest())
+    config = make_profile(plistlib.loads(old), "Internal-portrait")
+    with ZipFile(dest, "x") as out:
+        add_file(out, "config.plist", config)
+        add_file(out, "README.txt", (ROOT / "docs/x1-login.md").read_bytes())
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--login", action="store_true", help="Build the v13 internal display test only")
     parser.add_argument("public_v13_zip", type=Path)
     parser.add_argument("new_zip", type=Path)
     opts = parser.parse_args()
-    build(opts.public_v13_zip, opts.new_zip)
+    builder = build_login if opts.login else build
+    builder(opts.public_v13_zip, opts.new_zip)
