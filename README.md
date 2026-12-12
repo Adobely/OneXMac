@@ -1,6 +1,20 @@
 # OneXMac · 在 OneXPlayer X1 Air 上原生启动 macOS Tahoe
 
-机主已在 BIWIN Mini SSD 512GB 上安装 macOS Tahoe，使用 v12 U 盘可进入设置助理。当前问题是内屏竖置、外接屏画面底部被裁切，以及拔掉 U 盘后缺少独立的 macOS 引导。Windows Boot Manager 在另一块 2 TB SSD 上。
+目标是在 BIWIN Mini SSD 512GB 上运行 macOS Tahoe，保留另一块 2TB SSD 的 Windows Boot Manager。安装阶段优先用 HDMI 采集卡查看完整横屏。
+
+## Tahoe v14.1 · 16:9 采集卡安装
+
+**[v14 覆盖更新包](https://raw.githubusercontent.com/Adobely/OneXMac/main/boot/prebuilt/OneXMac-v14.1-Capture-Update.zip)** · [完整引导与驱动包](https://raw.githubusercontent.com/Adobely/OneXMac/refs/heads/download-v14.1/OneXMac-X1Air-v14.1.zip) · [恢复终端与采集卡设置](docs/x1-capture.md) · [完整包 SHA-256](https://raw.githubusercontent.com/Adobely/OneXMac/refs/heads/download-v14.1/SHA256SUMS.txt)
+
+已有原版 v14 时，备份后把更新包合并到引导 U 盘的根目录，保留原来的恢复文件。默认请求 2560×1440，关闭启动日志。用 Switch-Capture.cmd 选 2 可切回 1920×1080 安装配置。实际输出取决于固件、采集卡和驱动。另一支 U 盘的 InstallAssistant.pkg 和原来的安装命令不变。
+
+构建和核验命令如下。先准备已发布的 v14 完整包、Python 3.10+ 和对应平台的 OpenCore 1.0.9 ocvalidate。仓库内已有 X1Capture，按需使用 Zig 0.14.1 重新编译。
+
+```sh
+zig cc -target x86_64-macos.13.0 -O2 -g0 -Wall -Wextra -Werror x1/X1Capture.c -o x1/X1Capture
+python3 boot/build_capture.py OneXMac-X1Air-v14.zip full.zip patch.zip
+python3 boot/verify_capture.py OneXMac-X1Air-v14.zip patch.zip full.zip /path/to/ocvalidate
+```
 
 ## Tahoe v14 · 重新制作 U 盘与迁移引导
 

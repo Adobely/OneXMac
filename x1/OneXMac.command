@@ -15,7 +15,7 @@ echo 'OneXMac v14 · 检查当前系统和启动 U 盘'
 shasum -a 256 -c Kit.sha256 >/dev/null || stop '文件校验失败，请重新解压完整包。'
 cfg=EFI/OC/config.plist
 profile=
-for p in Start Panel Daily Both Fit; do
+for p in Start Panel Daily Both Fit InstallQHD InstallHD QHD HD QHDWiFi HDWiFi; do
     if cmp -s "$cfg" "Profiles/$p/config.plist"; then profile=$p; break; fi
 done
 [ -n "$profile" ] || stop '请用 v14 的正常配置启动，救援配置不迁移。'
@@ -36,9 +36,16 @@ if [ "$action" = setup ]; then
     if ! printf '%s\n' "$loaded" | grep -Eq 'com[.]nullmoth[.]NMXAccel([[:space:](]|$)'; then
         [ ! -e /Library/Extensions/NMXAccel.kext ] || stop '已有图形组件但未加载。请检查系统批准提示并从 1 号重启，不要重复安装。'
         bash X1Air/GPU.sh check || stop '图形组件预检未通过。'
-        next=Start
-        if [ "$(uname -r | cut -d. -f2)" -ge 4 ]; then next=Daily; fi
+        case "$profile" in
+            InstallQHD|QHD|QHDWiFi) next=QHD ;;
+            InstallHD|HD|HDWiFi) next=HD ;;
+            *) next=Start ;;
+        esac
+        if [ "$(uname -r | cut -d. -f2)" -ge 4 ]; then
+            if [ "$next" = Start ]; then next=Daily; else next=${next}WiFi; fi
+        fi
         echo "将安装图形组件，成功后 U 盘切到 $next。此轮不写入内置 EFI。"
+        [ -f "Profiles/$next/config.plist" ] || stop '缺少桌面配置，请检查完整包。'
         stage=$(mktemp EFI/OC/X1next.XXXXXXXX) || stop '需要可写的测试 U 盘。'
         cp "Profiles/$next/config.plist" "$stage"
         cmp -s "$stage" "Profiles/$next/config.plist" || stop '下一次启动配置校验失败。'
@@ -47,38 +54,46 @@ if [ "$action" = setup ]; then
         stage=
         sync
         echo "下一次用同一 U 盘的 $next 启动 LunarMac，进入桌面后再运行一次 OneXMac.command。"
-        echo '若打不开，回 Windows 用 Switch-Profile.cmd 选 1，仍异常再选 5。安装后不要再选 2 或 4。'
+        if [ "$next" = Daily ] || [ "$next" = Start ]; then
+            echo '若打不开，回 Windows 用 Switch-Profile.cmd 选 1，仍异常再选 5。安装后不要再选 2 或 4。'
+        else
+            echo '若打不开，回 Windows 用 Switch-Capture.cmd 选 3 或 4（桌面无 Wi-Fi）。'
+        fi
         exit 0
     fi
-    case "$profile" in Start|Daily) ;; *) stop '已装 GPU，改用 1 或 3 再启动，不迁移临时配置。' ;; esac
+    case "$profile" in Start|Daily|QHD|HD|QHDWiFi|HDWiFi) ;; *) stop '已装 GPU，请改用桌面配置再启动，不迁移临时安装配置。' ;; esac
     printf '%s\n' "$loaded" | grep -Eq 'io[.]github[.]yusufklncc[.]IntelXeFB([[:space:](]|$)' ||
         stop '未加载 IntelXeFB。先检查驱动，未迁移引导。'
-    if [ "$profile" = Daily ]; then
+    if [[ "$profile" = Daily || "$profile" = *WiFi ]]; then
         if ! printf '%s\n' "$loaded" | grep -Eiq 'com[.]zxystd[.]AirportItlwm([[:space:](]|$)'; then
-            stop 'Daily 未加载无线扩展。若先保留无 Wi-Fi 的配置，回 Windows 选 1，启动后再运行。'
+            stop '未加载无线扩展。采集卡版请用 Switch-Capture.cmd 选 3 或 4，普通版用 Switch-Profile.cmd 选 1。'
         fi
         echo '无线扩展已加载。请在系统设置中验证能否搜索并连接 Wi-Fi。'
     else
-        echo '本次使用 Start，无线扩展未启用。'
+        echo '本次未启用无线扩展。'
     fi
     for tool in X1Panel mtl_smoke Panel.sh Check.sh; do
         install -m 700 "X1Air/$tool" "$tmp/$tool"
     done
     bash "$tmp/Check.sh" metal || stop 'Metal 测试未通过，未迁移引导。'
-    line=$("$tmp/X1Panel" inspect) || stop '请只连接内屏，关闭镜像显示后重试。'
-    read -r token angle width height pw ph <<<"$line"
-    if [ "$width" -lt "$height" ]; then
-        [ "$angle" = 0 ] || stop '内屏已有非零旋转，先检查系统显示设置。'
-        echo '将预览逆时针 90°。方向正确请在预览时输入 AUTO 并回车。'
-        bash "$tmp/Panel.sh" 270 || stop '旋转预览失败，未迁移引导。'
+    if [[ "$profile" = QHD* || "$profile" = HD* ]]; then
+        echo '采集卡配置不旋转内屏。请在预览中检查四边和菜单栏。如显示异常，取消迁移。'
+    else
+        line=$("$tmp/X1Panel" inspect) || stop '请只连接内屏，关闭镜像显示后重试。'
+        read -r token angle width height pw ph <<<"$line"
+        if [ "$width" -lt "$height" ]; then
+            [ "$angle" = 0 ] || stop '内屏已有非零旋转，先检查系统显示设置。'
+            echo '将预览逆时针 90°。方向正确请在预览时输入 AUTO 并回车。'
+            bash "$tmp/Panel.sh" 270 || stop '旋转预览失败，未迁移引导。'
+        fi
+        line=$("$tmp/X1Panel" inspect) || stop '无法重新检查内屏。'
+        read -r token angle width height pw ph <<<"$line"
+        [ "$width" -gt "$height" ] && [ "$pw" -gt "$ph" ] ||
+            stop '未确认内屏横向显示，未迁移。若需要另一方向，可先用 bash X1Air/Panel.sh 90 预览。'
+        echo "已检测到横屏，像素 ${pw}×${ph}，方向 ${angle}°。"
     fi
-    line=$("$tmp/X1Panel" inspect) || stop '无法重新检查内屏。'
-    read -r token angle width height pw ph <<<"$line"
-    [ "$width" -gt "$height" ] && [ "$pw" -gt "$ph" ] ||
-        stop '未确认内屏横向显示，未迁移。若需要另一方向，可先用 bash X1Air/Panel.sh 90 预览。'
-    echo "已检测到横屏，像素 ${pw}×${ph}，方向 ${angle}°。"
 else
-    case "$profile" in Start|Daily) ;; *) stop '仅允许迁移正常进入桌面的 1 或 3 号。' ;; esac
+    case "$profile" in Start|Daily|QHD|HD|QHDWiFi|HDWiFi) ;; *) stop '仅允许迁移验证过的桌面配置。' ;; esac
     echo '只迁移当前引导，跳过图形安装、横屏和无线验证。'
 fi
 echo "下一步自动把已启动的 $profile 引导复制到 BIWIN 的空闲 EFI 目录。保留 U 盘及现有 BIOS 顺序。"

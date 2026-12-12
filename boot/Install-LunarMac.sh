@@ -103,7 +103,7 @@ fi
 bootargs=$(get "$config" NVRAM.Add.7C436110-AB2A-4BBB-A880-FE41995C9F82.boot-args)
 case " $bootargs " in
     *" -intelxe_nofb "*) die 'Setup-GOP is temporary. Test a normal profile before installing.' ;;
-    *" x1profile=14Panel "*|*" x1profile=14Both "*|*" x1profile=14Fit "*)
+    *" x1profile=14Panel "*|*" x1profile=14Both "*|*" x1profile=14Fit "*|*" x1profile=14InstallQHD "*|*" x1profile=14InstallHD "*)
         die 'Temporary USB profile. Reboot with Start or Daily first.' ;;
 esac
 if [ "$action" = --finish ]; then
@@ -112,6 +112,10 @@ if [ "$action" = --finish ]; then
     case "$active" in
         *" x1profile=14Start "*) tested=Start ;;
         *" x1profile=14Daily "*) tested=Daily ;;
+        *" x1profile=14QHD "*) tested=QHD ;;
+        *" x1profile=14HD "*) tested=HD ;;
+        *" x1profile=14QHDWiFi "*) tested=QHDWiFi ;;
+        *" x1profile=14HDWiFi "*) tested=HDWiFi ;;
         *) die 'The running system did not boot a final v14 profile.' ;;
     esac
     cmp -s "$config" "$kit/Profiles/$tested/config.plist" || die 'USB and running profile differ.'

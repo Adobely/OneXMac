@@ -19,10 +19,17 @@ case "$action" in
         [ "$(cat payload.sha256)" = "$digest  payload.tar" ] || die '请使用随包载荷，不能混用 v12。'
         shasum -a 256 -c payload.sha256 || die '驱动包不完整，请重新解压。'
         args=" $(sysctl -n kern.bootargs) "
-        for need in -intelxe_allow_lnl intelxefb_hidpi=1 amfi_get_out_of_my_way=0x1; do
+        case "$args" in
+            *" x1profile=14InstallQHD "*|*" x1profile=14InstallHD "*) dpi=0 ;;
+            *) dpi=1 ;;
+        esac
+        for need in -intelxe_allow_lnl "intelxefb_hidpi=$dpi" amfi_get_out_of_my_way=0x1; do
             case "$args" in *" $need "*) ;; *) die "当前 EFI 缺少 $need，请从本版正常配置启动。" ;; esac
         done
-        case "$args" in *" -intelxe_nofb "*|*" -intelxefb_noscale "*|*" -intelxefb_norotate "*|*" -intelxe_off "*) die '当前启动配置禁止正常显示或旋转。' ;; esac
+        if [ "$dpi" = 1 ]; then
+            case "$args" in *" -intelxefb_noscale "*) die '当前启动配置禁止缩放。' ;; esac
+        fi
+        case "$args" in *" -intelxe_nofb "*|*" -intelxefb_norotate "*|*" -intelxe_off "*) die '当前启动配置禁止正常显示或旋转。' ;; esac
         loaded=$(kmutil showloaded 2>/dev/null || :)
         echo "$loaded" | grep -Ei 'io\.github\.yusufklncc\.IntelXe([[:space:](]|$)' >/dev/null || die '未检测到 EFI 注入的 IntelXe，先核对启动盘。'
         [ ! -e "$base/GPUBundles/NVMTLDriver.bundle" ] || die '检测到其他版本的 NVMTLDriver.bundle，请先核对，未覆盖。'
