@@ -4,9 +4,13 @@
 
 ## Tahoe v13 · X1 Air 日常测试
 
+**[直接下载 OneXMac-X1Air-v13.zip 完整离线包](https://raw.githubusercontent.com/Adobely/OneXMac/refs/heads/download-v13/OneXMac-X1Air-v13.zip)** · [发布页与校验值](https://github.com/Adobely/OneXMac/releases/tag/v13)
+
+下载完整包即可得到 EFI、6 种配置和 X1Air 图形驱动（含 payload.tar）。请保留旧启动盘。GitHub 自动生成的 Source code 和 Code → Download ZIP 仅含源码。
+
 [Arc 140V 安装、2560×1600 内屏试转与 BE201 Wi-Fi](docs/x1-v13.md) · [专用包构建脚本](boot/build_x1.py)
 
-v13 从机主自己的 v12 EFI 生成。Daily 恢复 IntelXeFB 所需的缩放功能，加入针对 Tahoe 26.4 及以上 26.x 的 AirportItlwm。支持预览内屏方向和用户登录后自动旋转。先在 U 盘试用，保留原引导。含 SMBIOS 的完整包只供机主私下使用。
+v13 沿用 v12 的引导基础。Daily 恢复 IntelXeFB 所需的缩放功能，加入针对 Tahoe 26.4 及以上 26.x 的 AirportItlwm。支持预览内屏方向和用户登录后自动旋转。先在 U 盘试用，保留原引导。公开版使用通用 SMBIOS 占位值，请勿用它登录 Apple 服务。个人机型信息请仅在本地保留。
 
 ## Tahoe v12.1 初始化测试版
 
