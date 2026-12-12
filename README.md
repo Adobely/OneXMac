@@ -4,6 +4,8 @@
 
 ## Tahoe v14.1 · 16:9 采集卡安装
 
+**OpenCore 里找不到 Recovery 时**，先检查引导 U 盘根目录。引导与驱动包没有内置 Apple 恢复镜像。将原盘备份中的 `com.apple.recovery.boot` 放回 `EFI` 旁边。没有备份时，[下载 Windows 恢复工具](https://raw.githubusercontent.com/Adobely/OneXMac/refs/heads/download-recovery/OneXMac-Recovery-Win64.zip)，在电脑上解压后双击 `Get-Recovery.cmd`，看到 `READY` 后把生成的整个文件夹复制过去。重启选 U 盘名后带 `(dmg)` 的一项。[详细步骤与源码](boot/recovery/) · [工具 SHA-256](https://raw.githubusercontent.com/Adobely/OneXMac/refs/heads/download-recovery/SHA256SUMS.txt)
+
 **[v14 覆盖更新包](https://raw.githubusercontent.com/Adobely/OneXMac/main/boot/prebuilt/OneXMac-v14.1-Capture-Update.zip)** · [完整引导与驱动包](https://raw.githubusercontent.com/Adobely/OneXMac/refs/heads/download-v14.1/OneXMac-X1Air-v14.1.zip) · [恢复终端与采集卡设置](docs/x1-capture.md) · [完整包 SHA-256](https://raw.githubusercontent.com/Adobely/OneXMac/refs/heads/download-v14.1/SHA256SUMS.txt)
 
 已有原版 v14 时，备份后把更新包合并到引导 U 盘的根目录，保留原来的恢复文件。默认请求 2560×1440，关闭启动日志。用 Switch-Capture.cmd 选 2 可切回 1920×1080 安装配置。实际输出取决于固件、采集卡和驱动。另一支 U 盘的 InstallAssistant.pkg 和原来的安装命令不变。

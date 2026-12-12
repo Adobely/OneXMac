@@ -7,10 +7,18 @@
 - 引导盘 A 采用原版 v14 的 FAT32 分区。先备份，Windows 下把覆盖包解压到根目录，合并文件夹并替换同名文件。保留原盘剩余文件，包括 EFI 下的驱动和已有的 com.apple.recovery.boot。切勿删除整个 EFI。自定义过机型信息时请先单独保留。完整包可用于新引导盘，需要另外保留先前可启动的 macOS 恢复介质。
 - 安装盘 B 上保留原来的 InstallAssistant.pkg 和安装脚本。采集卡引导包不含 Apple 系统镜像、恢复镜像或这个 pkg。不要把 pkg 拆开或复制到 FAT32。盘 B 不需要重新格式化。
 
+## OpenCore 没有恢复入口时
+
+v14.1 默认显示辅助项，启用签名镜像加载。如果只看到 X1 Panel Check 和 Reset NVRAM，先在 Windows 打开引导 U 盘 A，显示隐藏文件，检查 `EFI` 旁边是否有 `com.apple.recovery.boot`。之前看到的恢复项也可能来自已抹掉的内置盘。
+
+先从备份恢复整个目录。如果没有备份，用 [Windows 下载工具](https://raw.githubusercontent.com/Adobely/OneXMac/refs/heads/download-recovery/OneXMac-Recovery-Win64.zip) 在电脑上获取 Apple 恢复镜像。[使用步骤与来源](../boot/recovery/README.md)
+
+目录中应有同一套 `BaseSystem.dmg` 和 `BaseSystem.chunklist`。旧备份也可能是一对 `RecoveryImage.dmg` 和 `RecoveryImage.chunklist`。保留文件原名和配对，避免放在 EFI 里面或多套一层文件夹。无需重置 NVRAM、重新格式化或更换显示配置。
+
 ## 开机前
 
 1. 先让采集卡接收电脑开机，接通 HDMI 和转接器，再启动 X1 Air。先用 16:9。默认 InstallQHD 请求 2560×1440，恢复旧版安装用的单倍缩放参数，关闭详细启动文字和 OpenCore 的屏幕日志。第一次不要运行旧的 Switch-Profile.cmd。
-2. 选择 UEFI 引导盘 A，在 OpenCore 选原来可用的 Recovery 或 macOS Base System。若没有恢复项，先检查原有恢复盘或 com.apple.recovery.boot 下的 dmg 和 chunklist 是否还在。单独一个 InstallAssistant.pkg 不能当作 OpenCore 启动项。
+2. 选择 UEFI 引导盘 A，在 OpenCore 选 A 的盘名后带 `(external) (dmg)` 的一项，也可能显示 Recovery 或 macOS Base System。单独一个 InstallAssistant.pkg 不能当作 OpenCore 启动项。
 3. 若仍看不到底部或采集卡无信号，回 Windows 在 A 的根目录运行 Switch-Capture.cmd，选 2。这个选项保留 v12.1 和 v13 Setup 的 1920×1080、UIScale=1 和显示启动参数，关闭屏幕日志。它与旧的 Switch-Profile.cmd 中的 2 号不同。
 4. 若采集卡软件显示完整桌面但预览画布有黑边，在接收电脑核对采集分辨率和画布比例。OBS 里选中视频采集设备，先重置变换，再按 Ctrl+F 适配画布。不要裁掉底部或拉伸。采集卡的 HDMI 输入上限可能高于 USB 输出上限，例如输入 1440p、采集只有 1080p。画布可以放大图像，无法补出信号源没有输出的像素。
 
